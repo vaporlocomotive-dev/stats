@@ -138,18 +138,21 @@ public class Clock: Module {
         self.setReaders([self.reader])
     }
     
+    internal static func widgetValues(from clocks: [Clock_t]) -> [Stack_t] {
+        clocks.compactMap { c in
+            guard c.enabled else { return nil }
+            return Stack_t(key: c.id, value: c.formatted(), label: c.name)
+        }
+    }
+    
     private func callback(_ value: Date?) {
         guard let value else { return }
         
         var clocks: [Clock_t] = Clock.list
-        var widgetList: [Stack_t] = []
-        
-        for (i, c) in clocks.enumerated() {
+        for i in clocks.indices {
             clocks[i].value = value
-            if c.enabled {
-                widgetList.append(Stack_t(key: c.name, value: clocks[i].formatted()))
-            }
         }
+        let widgetList = Clock.widgetValues(from: clocks)
         
         DispatchQueue.main.async(execute: {
             self.popupView.callback(clocks)

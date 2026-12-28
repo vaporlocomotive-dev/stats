@@ -252,6 +252,10 @@ public class StackWidget: WidgetWrapper {
                 values.forEach { (p: Stack_t) in
                     if let idx = self.values.firstIndex(where: { $0.key == p.key }) {
                         self.values[idx].value = p.value
+                        if self.values[idx].label != p.label {
+                            self.values[idx].label = p.label
+                            tableNeedsToBeUpdated = true
+                        }
                         return
                     }
                     tableNeedsToBeUpdated = true

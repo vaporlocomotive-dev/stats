@@ -309,8 +309,17 @@ internal class Settings: NSStackView, Settings_v, NSTableViewDelegate, NSTableVi
         guard let id = sender.identifier, let i = Int(id.rawValue) else { return }
         self.list[i].enabled = sender.state == NSControl.StateValue.on
     }
+    internal static func defaultClockName(existing: [Clock_t]) -> String {
+        let names = Set(existing.map(\.name))
+        let prefix = localizedString("Clock")
+        var index = 1
+        while names.contains("\(prefix) \(index)") {
+            index += 1
+        }
+        return "\(prefix) \(index)"
+    }
     @objc private func addNewClock() {
-        self.list.append(Clock_t(name: "\(localizedString("Clock")) \(self.list.count)", format: Clock.local.format, tz: Clock.local.tz))
+        self.list.append(Clock_t(name: Settings.defaultClockName(existing: self.list), format: Clock.local.format, tz: Clock.local.tz))
         self.tableView.reloadData()
     }
     @objc private func deleteClock() {
