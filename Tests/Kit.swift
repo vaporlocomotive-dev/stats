@@ -9,6 +9,7 @@
 //  Copyright © 2026 Serhiy Mytrovtsiy. All rights reserved.
 //
 
+import Cocoa
 import XCTest
 import Kit
 
@@ -146,5 +147,65 @@ class KitTests: XCTestCase {
         XCTAssertEqual(Units(bytes: 99_999_000).getReadableSpeed(unit: "MB"), "100.00 MB/s")
         XCTAssertEqual(Units(bytes: 123_450_000).getReadableSpeed(unit: "MB"), "123.45 MB/s")
         XCTAssertEqual(Units(bytes: 1_000_000_000).getReadableSpeed(unit: "KB"), "1000000.00 KB/s")
+    }
+    
+    func testStepperInput_typingSyncsStepperValue() throws {
+        var values: [Int] = []
+        let input = StepperInput(50) { values.append($0) }
+        let field = try XCTUnwrap(input.arrangedSubviews[0] as? NSTextField)
+        let stepper = try XCTUnwrap(input.arrangedSubviews[1] as? NSStepper)
+        
+        field.stringValue = "80"
+        input.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
+        XCTAssertEqual(values, [80])
+        XCTAssertEqual(stepper.doubleValue, 0.80, accuracy: 0.0001)
+        
+        stepper.doubleValue = min(stepper.maxValue, stepper.doubleValue + stepper.increment)
+        XCTAssertTrue(stepper.sendAction(stepper.action, to: stepper.target))
+        XCTAssertEqual(field.stringValue, "81")
+        XCTAssertEqual(values, [80, 81])
+    }
+    
+    func testStepperInput_clampedTypingSyncsStepperValue() throws {
+        var values: [Int] = []
+        let input = StepperInput(50, range: NSRange(location: 1, length: 99)) { values.append($0) }
+        let field = try XCTUnwrap(input.arrangedSubviews[0] as? NSTextField)
+        let stepper = try XCTUnwrap(input.arrangedSubviews[1] as? NSStepper)
+        
+        field.stringValue = "150"
+        input.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
+        XCTAssertEqual(field.stringValue, "100")
+        XCTAssertEqual(stepper.doubleValue, 1.00, accuracy: 0.0001)
+        
+        stepper.doubleValue = max(stepper.minValue, stepper.doubleValue - stepper.increment)
+        XCTAssertTrue(stepper.sendAction(stepper.action, to: stepper.target))
+        XCTAssertEqual(field.stringValue, "99")
+        XCTAssertEqual(values, [100, 99])
+        
+        field.stringValue = "0"
+        input.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
+        XCTAssertEqual(field.stringValue, "1")
+        XCTAssertEqual(stepper.doubleValue, 0.01, accuracy: 0.0001)
+        
+        stepper.doubleValue = min(stepper.maxValue, stepper.doubleValue + stepper.increment)
+        XCTAssertTrue(stepper.sendAction(stepper.action, to: stepper.target))
+        XCTAssertEqual(field.stringValue, "2")
+        XCTAssertEqual(values, [100, 99, 1, 2])
+    }
+    
+    func testStepperInput_nonPercentageRangeSyncsStepperValue() throws {
+        var values: [Int] = []
+        let input = StepperInput(500, range: NSRange(location: 1, length: 9999), unit: "MB") { values.append($0) }
+        let field = try XCTUnwrap(input.arrangedSubviews[0] as? NSTextField)
+        let stepper = try XCTUnwrap(input.arrangedSubviews[1] as? NSStepper)
+        
+        field.stringValue = "1024"
+        input.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
+        XCTAssertEqual(stepper.doubleValue, 10.24, accuracy: 0.0001)
+        
+        stepper.doubleValue = min(stepper.maxValue, stepper.doubleValue + stepper.increment)
+        XCTAssertTrue(stepper.sendAction(stepper.action, to: stepper.target))
+        XCTAssertEqual(field.stringValue, "1025")
+        XCTAssertEqual(values, [1024, 1025])
     }
 }
