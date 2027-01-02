@@ -191,7 +191,7 @@ internal class Popup: PopupWrapper {
         let date = Date()
         DispatchQueue.main.async(execute: {
             values.filter({ $0 is Sensor }).forEach { (s: Sensor_p) in
-                let sample = DoubleValue(s.localValue/100, at: date)
+                let sample = DoubleValue(s.value/100, at: date)
                 let history = self.chartHistory[s.key] ?? LineChartData(capacity: 120)
                 self.chartHistory[s.key] = history
                 history.append(sample)
@@ -305,7 +305,7 @@ internal class SensorView: NSStackView {
     
     private var valueView: ValueSensorView!
     private var chartView: ChartSensorView? = nil
-    private var chartSuffix: String
+    private var sensor: Sensor_p
     private let history: LineChartData
     
     private var openned: Bool = false
@@ -317,7 +317,7 @@ internal class SensorView: NSStackView {
     public init(_ sensor: Sensor_p, width: CGFloat, toggleable: Bool = true, history: LineChartData = LineChartData(capacity: 120), callback: @escaping (() -> Void)) {
         self.history = history
         self.sizeCallback = callback
-        self.chartSuffix = sensor.unit
+        self.sensor = sensor
         
         super.init(frame: NSRect(x: 0, y: 0, width: width, height: 22))
         
@@ -350,15 +350,15 @@ internal class SensorView: NSStackView {
     }
     
     public func historyUpdated(_ sensor: Sensor_p) {
-        self.chartSuffix = sensor.unit
-        self.chartView?.update(sensor.unit)
+        self.sensor = sensor
+        self.chartView?.update(sensor)
     }
     
     private func open() {
         if self.openned {
             self.chartView?.removeFromSuperview()
         } else {
-            let chart = self.chartView ?? ChartSensorView(width: self.frame.width, suffix: self.chartSuffix, history: self.history)
+            let chart = self.chartView ?? ChartSensorView(self.sensor, width: self.frame.width, history: self.history)
             self.chartView = chart
             self.addArrangedSubview(chart)
         }
@@ -443,8 +443,8 @@ internal class ChartSensorView: NSStackView {
     private var chart: LineChartView? = nil
     private var currentSuffix: String
     
-    public init(width: CGFloat, suffix: String, history: LineChartData) {
-        self.currentSuffix = suffix
+    public init(_ sensor: Sensor_p, width: CGFloat, history: LineChartData) {
+        self.currentSuffix = sensor.unit
         super.init(frame: NSRect(x: 0, y: 0, width: width, height: 60))
         
         self.wantsLayer = true
@@ -455,7 +455,12 @@ internal class ChartSensorView: NSStackView {
         self.layer?.cornerRadius = 3
         
         self.chart = LineChartView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: self.frame.height), scale: .linear, history: history)
-        self.chart?.setSuffix(suffix)
+        self.chart?.setSuffix(sensor.unit)
+        self.chart?.setToolTipFunc { sample in
+            var formatted = sensor
+            formatted.value = sample.value * 100
+            return formatted.formattedPopupValue
+        }
         
         if let view = self.chart {
             self.addArrangedSubview(view)
@@ -475,11 +480,11 @@ internal class ChartSensorView: NSStackView {
         self.chart?.display()
     }
     
-    public func update(_ suffix: String) {
+    public func update(_ sensor: Sensor_p) {
         guard let chart = self.chart else { return }
-        if self.currentSuffix != suffix {
-            self.currentSuffix = suffix
-            chart.setSuffix(suffix)
+        if self.currentSuffix != sensor.unit {
+            self.currentSuffix = sensor.unit
+            chart.setSuffix(sensor.unit)
         }
         chart.historyUpdated()
     }

@@ -584,7 +584,7 @@ public class LineChartView: ChartView {
         
         self.minMaxLabel.isHidden = !minMax || (self.historyStart != nil && lines.isEmpty)
         if !self.minMaxLabel.isHidden {
-            self.minMaxLabel.stringValue = toolTipFunc?(DoubleValue(maxValue)) ?? "\(Int(maxValue.rounded(toPlaces: 2) * 100))\(suffix)"
+            self.minMaxLabel.stringValue = LineChartView.formatToolTipValue(DoubleValue(maxValue), suffix: suffix, toolTipFunc: toolTipFunc)
             self.minMaxLabel.textColor = self.isDarkMode ? .white : .textColor
             self.minMaxLabel.sizeToFit()
             let y = flipY ? xLegendHeight : height + xLegendHeight - self.minMaxLabel.frame.height
@@ -696,12 +696,31 @@ public class LineChartView: ChartView {
                 path.stroke()
                 
                 let date = self.dateFormatter.string(from: nearest.value.ts)
-                let roundedValue = Int(nearest.value.value.rounded(toPlaces: 2) * 100)
-                let strValue = "\(roundedValue)\(suffix)"
-                let value = toolTipFunc != nil ? toolTipFunc!(nearest.value) : strValue
+                let value = LineChartView.formatToolTipValue(nearest.value, suffix: suffix, toolTipFunc: toolTipFunc)
                 drawToolTip(plotRect, nearest.point, value: value, subtitle: date)
             }
         }
+    }
+    
+    private static func formatToolTipValue(
+        _ sample: DoubleValue,
+        suffix: String,
+        toolTipFunc: ((DoubleValue) -> String)?
+    ) -> String {
+        if let toolTipFunc {
+            return toolTipFunc(sample)
+        }
+        let roundedValue = Int(sample.value.rounded(toPlaces: 2) * 100)
+        return "\(roundedValue)\(suffix)"
+    }
+    
+    internal func toolTipValue(for sample: DoubleValue) -> String {
+        let (suffix, toolTipFunc) = self.read { (self.suffix, self.toolTipFunc) }
+        return LineChartView.formatToolTipValue(sample, suffix: suffix, toolTipFunc: toolTipFunc)
+    }
+    
+    internal func latestHistorySample() -> DoubleValue? {
+        self.read { self.history.snapshot().compactMap({ $0 }).last }
     }
     
     public override func updateTrackingAreas() {
